@@ -45,6 +45,11 @@ Both models received the same brief:
 Interview answers given to both: classic wizard academy, epic-cinematic mood, showpieces =
 Great Hall / Library / Towers / Dungeon, ~2-minute day-night cycle.
 
+## Inspirations
+
+- YouTube: [**Claude Fable 5 Prompts You MUST Try Now (or lose $$ next week)**](https://www.youtube.com/watch?v=_WXtkSvIDJs&t=11s)
+- Website: [**hogwarts-production.up.railway.app**](https://hogwarts-production.up.railway.app/)
+
 ## The contenders
 
 ### `index_opus_4.8.html` — Claude Opus 4.8
