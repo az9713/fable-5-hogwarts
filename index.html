@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fable 5 vs Opus 4.8 — One-Shot Castle Comparison</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: #05070f; color: #eadfc2; font-family: Georgia, 'Times New Roman', serif; }
+  body { display: flex; flex-direction: column; }
+
+  header { text-align: center; padding: 18px 16px 14px;
+    background: radial-gradient(ellipse at 50% 0%, #131a33 0%, #05070f 80%); }
+  h1 { font-size: 26px; font-weight: normal; letter-spacing: 5px; color: #f6e6bf;
+    text-shadow: 0 0 30px rgba(255,170,60,0.4); }
+  .tag { font-size: 11px; letter-spacing: 4px; color: #b79a5f; text-transform: uppercase; margin-top: 4px; }
+  .note { font-size: 12px; color: #8f7f57; margin-top: 8px; letter-spacing: 0.5px; }
+  .note a { color: #d9b662; }
+
+  .arena { flex: 1; display: flex; gap: 4px; padding: 4px; min-height: 0; }
+  .pane { flex: 1; display: flex; flex-direction: column; min-width: 0;
+    border: 1px solid rgba(255,220,140,0.18); border-radius: 8px; overflow: hidden; background: #0a0d18; }
+  .pane .bar { display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 14px; background: #0e1224; border-bottom: 1px solid rgba(255,220,140,0.15); }
+  .pane .bar .model { font-size: 15px; letter-spacing: 2px; color: #ffe6a8; }
+  .pane .bar .sub { font-size: 10px; letter-spacing: 2px; color: #8f7f57; text-transform: uppercase; }
+  .pane .bar a { font-size: 11px; letter-spacing: 1px; color: #1a1206; text-decoration: none;
+    background: linear-gradient(#f6d78a, #d9a94a); border-radius: 5px; padding: 4px 12px; white-space: nowrap; }
+  .pane .bar a:hover { box-shadow: 0 2px 14px rgba(255,190,80,0.45); }
+  .pane iframe { flex: 1; width: 100%; border: 0; background: #05070f; }
+
+  @media (max-width: 900px) { .arena { flex-direction: column; } }
+
+  footer { text-align: center; font-size: 11px; color: #6f6244; padding: 8px; letter-spacing: 1px; }
+  footer a { color: #d9b662; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ONE-SHOT WIZARDING CASTLES</h1>
+  <div class="tag">Same prompt · Two Claude models · Claude Code</div>
+  <div class="note">
+    Click <em>Enter the Castle</em> inside a frame to explore (WASD · mouse · Shift · Space).
+    Pointer lock works best full screen — use the <strong>Open full screen</strong> buttons.
+    Prompt and details in the <a href="https://github.com/az9713/fable-5-hogwarts#the-prompt">README</a>.
+  </div>
+</header>
+
+<div class="arena">
+  <div class="pane">
+    <div class="bar">
+      <div>
+        <div class="model">Claude Opus 4.8</div>
+        <div class="sub">index_opus_4.8.html</div>
+      </div>
+      <a href="./index_opus_4.8.html" target="_blank" rel="noopener">Open full screen ↗</a>
+    </div>
+    <iframe src="./index_opus_4.8.html" allow="pointer-lock; fullscreen" loading="lazy" title="Opus 4.8 castle"></iframe>
+  </div>
+
+  <div class="pane">
+    <div class="bar">
+      <div>
+        <div class="model">Claude Fable 5</div>
+        <div class="sub">index_fable_5.html — Everwyn Academy</div>
+      </div>
+      <a href="./index_fable_5.html" target="_blank" rel="noopener">Open full screen ↗</a>
+    </div>
+    <iframe src="./index_fable_5.html" allow="pointer-lock; fullscreen" loading="lazy" title="Fable 5 castle"></iframe>
+  </div>
+</div>
+
+<footer>
+  Both worlds are single self-contained HTML files — Three.js from CDN, all geometry procedural.
+  · <a href="https://github.com/az9713/fable-5-hogwarts">Source on GitHub</a>
+</footer>
+
+</body>
+</html>

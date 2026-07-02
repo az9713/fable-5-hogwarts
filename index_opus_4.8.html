@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Everwyn Academy — A Wizarding Castle</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #05070f; font-family: 'Georgia', 'Times New Roman', serif; }
+  #app { width: 100vw; height: 100vh; display: block; }
+  canvas { display: block; }
+
+  /* ---- HUD ---- */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  #crosshair {
+    position: absolute; left: 50%; top: 50%; width: 6px; height: 6px;
+    margin: -3px 0 0 -3px; border-radius: 50%;
+    background: rgba(255,240,200,0.55); box-shadow: 0 0 4px rgba(0,0,0,0.8);
+  }
+  #areaLabel {
+    position: absolute; left: 50%; bottom: 42px; transform: translateX(-50%);
+    color: #f6e6bf; font-size: 30px; letter-spacing: 3px;
+    text-shadow: 0 2px 14px rgba(0,0,0,0.9), 0 0 26px rgba(255,180,80,0.35);
+    opacity: 0; transition: opacity 0.6s ease; text-align: center; white-space: nowrap;
+  }
+  #areaSub {
+    display: block; font-size: 13px; letter-spacing: 5px; color: #c9b489;
+    opacity: 0.8; margin-top: 4px; text-transform: uppercase;
+  }
+  #clock {
+    position: absolute; top: 18px; right: 22px; color: #d8c9a0; font-size: 14px;
+    letter-spacing: 2px; text-shadow: 0 1px 6px rgba(0,0,0,0.9); opacity: 0.85;
+  }
+  #hint {
+    position: absolute; left: 50%; top: 20px; transform: translateX(-50%);
+    color: #b9a877; font-size: 12px; letter-spacing: 2px; opacity: 0.55;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+  }
+
+  /* ---- Start screen ---- */
+  #start {
+    position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: radial-gradient(ellipse at center, #0d1226 0%, #05070f 70%);
+    color: #eadfc2; transition: opacity 0.8s ease;
+  }
+  #start h1 {
+    font-size: 54px; letter-spacing: 8px; font-weight: normal;
+    color: #f6e6bf; text-shadow: 0 0 40px rgba(255,170,60,0.4), 0 4px 20px rgba(0,0,0,0.8);
+    margin-bottom: 6px;
+  }
+  #start .tag { font-size: 16px; letter-spacing: 6px; color: #b79a5f; margin-bottom: 40px; text-transform: uppercase; }
+  #start .controls {
+    display: grid; grid-template-columns: auto auto; gap: 10px 26px;
+    font-size: 16px; color: #d6c79c; margin-bottom: 40px;
+  }
+  #start .controls .k {
+    justify-self: end; color: #ffe6a8; font-weight: bold; letter-spacing: 1px;
+    border: 1px solid rgba(255,220,140,0.3); border-radius: 5px; padding: 2px 10px; min-width: 92px; text-align: center;
+  }
+  #start .controls .d { justify-self: start; letter-spacing: 1px; }
+  #start .play {
+    pointer-events: auto; cursor: pointer; font-family: inherit;
+    font-size: 20px; letter-spacing: 4px; color: #1a1206; background: linear-gradient(#f6d78a, #d9a94a);
+    border: none; border-radius: 8px; padding: 14px 44px; text-transform: uppercase;
+    box-shadow: 0 6px 30px rgba(255,180,70,0.35); transition: transform 0.15s ease, box-shadow 0.2s ease;
+  }
+  #start .play:hover { transform: translateY(-2px); box-shadow: 0 10px 40px rgba(255,190,80,0.5); }
+  #start .note { margin-top: 22px; font-size: 12px; color: #8f7f57; letter-spacing: 1px; max-width: 460px; }
+  #start.hidden { opacity: 0; pointer-events: none; }
+  #loading { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;
+    background: #05070f; color: #c9b489; font-size: 18px; letter-spacing: 4px; }
+</style>
+</head>
+<body>
+<div id="loading">CONJURING THE CASTLE…</div>
+
+<div id="start" class="hidden">
+  <h1>EVERWYN ACADEMY</h1>
+  <div class="tag">A Castle of Sorcery</div>
+  <div class="controls">
+    <div class="k">W A S D</div><div class="d">Walk</div>
+    <div class="k">Mouse</div><div class="d">Look around</div>
+    <div class="k">Shift</div><div class="d">Run</div>
+    <div class="k">Space</div><div class="d">Jump</div>
+    <div class="k">Esc</div><div class="d">Release cursor</div>
+  </div>
+  <button class="play" id="playBtn">Enter the Castle</button>
+  <div class="note">Six halls await: the Great Hall, the Grand Library, the Watchtower,
+    the Astronomy Spire, the Cloister Courtyard, and the Crypt below. Every door is walkable.
+    Follow the torchlight and watch the sky turn.</div>
+</div>
+
+<div id="hud">
+  <div id="crosshair"></div>
+  <div id="clock">—</div>
+  <div id="hint">Click to look · WASD to move · Shift to run · Space to jump</div>
+  <div id="areaLabel"><span id="areaName"></span><span id="areaSub"></span></div>
+</div>
+
+<canvas id="app"></canvas>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ============================================================================
+//  EVERWYN ACADEMY — a fully procedural wizarding castle, one file, no assets.
+// ============================================================================
+
+const canvas = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x223047, 0.014);
+
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 800);
+
+// ---- Collision data, populated as we build ---------------------------------
+const wallBoxes = [];   // {minX,maxX,minY,maxY,minZ,maxZ}
+const floors = [];      // {minX,maxX,minZ,maxZ, y}  OR  {ramp, axis:'x'|'z', p0,p1,y0,y1, minX,maxX,minZ,maxZ}
+const flames = [];      // emissive flame meshes {mesh, base, speed, phase}
+const torchLights = []; // {light, base, phase}
+const floatCandles = [];// {mesh, light?, y0, phase}
+
+function addFloor(minX, minZ, maxX, maxZ, y) {
+  floors.push({ minX, maxX, minZ, maxZ, y });
+}
+function addRamp(axis, p0, p1, y0, y1, minX, minZ, maxX, maxZ) {
+  floors.push({ ramp: true, axis, p0, p1, y0, y1, minX, maxX, minZ, maxZ });
+}
+function addWallBox(minX, minY, minZ, maxX, maxY, maxZ) {
+  wallBoxes.push({ minX, maxX, minY, maxY, minZ, maxZ });
+}
+
+// ---- Materials -------------------------------------------------------------
+const MAT = {
+  stone:     new THREE.MeshStandardMaterial({ color: 0x74747e, roughness: 0.95, metalness: 0.02 }),
+  stoneWarm: new THREE.MeshStandardMaterial({ color: 0x837363, roughness: 0.92 }),
+  darkStone: new THREE.MeshStandardMaterial({ color: 0x3b3b45, roughness: 0.97 }),
+  floor:     new THREE.MeshStandardMaterial({ color: 0x585862, roughness: 0.85 }),
+  floorHall: new THREE.MeshStandardMaterial({ color: 0x4a4550, roughness: 0.7, metalness: 0.05 }),
+  wood:      new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.85 }),
+  woodDark:  new THREE.MeshStandardMaterial({ color: 0x3d2716, roughness: 0.9 }),
+  grass:     new THREE.MeshStandardMaterial({ color: 0x35502a, roughness: 1.0 }),
+  metal:     new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.6, metalness: 0.7 }),
+  gold:      new THREE.MeshStandardMaterial({ color: 0xcaa447, roughness: 0.35, metalness: 0.8 }),
+  banner:    new THREE.MeshStandardMaterial({ color: 0x6a1220, roughness: 0.9, side: THREE.DoubleSide }),
+  bannerBlue:new THREE.MeshStandardMaterial({ color: 0x16305e, roughness: 0.9, side: THREE.DoubleSide }),
+  water:     new THREE.MeshStandardMaterial({ color: 0x224a66, roughness: 0.15, metalness: 0.4, transparent: true, opacity: 0.85 }),
+};
+function flameMat(color) { return new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 }); }
+function glassMat(color) { return new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.6, roughness: 0.3 }); }
+
+// Window glow panes — colour updated by day/night cycle
+const windowPanes = [];
+function windowMat() {
+  const m = new THREE.MeshStandardMaterial({ color: 0x8fb8e6, emissive: 0x6fa0d8, emissiveIntensity: 1.2, roughness: 0.4, side: THREE.DoubleSide });
+  windowPanes.push(m);
+  return m;
+}
+
+// ---- Build helpers ---------------------------------------------------------
+function box(w, h, d, mat, x, y, z, opts = {}) {
+  const g = new THREE.BoxGeometry(w, h, d);
+  const m = new THREE.Mesh(g, mat);
+  m.position.set(x, y, z);
+  if (opts.castShadow !== false) m.castShadow = true;
+  if (opts.receiveShadow !== false) m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+// Solid wall: visual box + collider (centre-based)
+function wall(cx, cy, cz, w, h, d, mat = MAT.stone) {
+  box(w, h, d, mat, cx, cy, cz);
+  addWallBox(cx - w/2, cy - h/2, cz - d/2, cx + w/2, cy + h/2, cz + d/2);
+}
+// Non-colliding decorative box
+function deco(w, h, d, mat, x, y, z) { return box(w, h, d, mat, x, y, z); }
+
+function slab(minX, minZ, maxX, maxZ, y, mat, thickness = 0.5) {
+  const w = maxX - minX, d = maxZ - minZ;
+  box(w, thickness, d, mat, (minX+maxX)/2, y - thickness/2, (minZ+maxZ)/2);
+}
+
+// A wall pierced by arched windows (glowing panes), used for the grand rooms.
+function windowedWall(cx, cy, cz, length, height, thickness, axis, count, mat = MAT.stone) {
+  // axis 'x' -> wall runs along X; 'z' -> runs along Z
+  const along = length;
+  const seg = along / count;
+  for (let i = 0; i < count; i++) {
+    const off = -along/2 + seg*(i+0.5);
+    // pillar between windows
+    const pillarW = seg * 0.34;
+    if (axis === 'x') {
+      wall(cx + off, cy, cz, pillarW, height, thickness, mat);
+    } else {
+      wall(cx, cy, cz + off, thickness, height, pillarW, mat);
+    }
+  }
+  // top lintel + bottom sill spanning full length (colliders too, at head/foot height)
+  if (axis === 'x') {
+    wall(cx, cy + height*0.32, cz, along, height*0.36, thickness, mat); // upper band
+    wall(cx, cy - height*0.42, cz, along, height*0.16, thickness, mat); // sill
+    // glowing panes
+    for (let i = 0; i < count; i++) {
+      const off = -along/2 + seg*(i+0.5);
+      deco(seg*0.5, height*0.5, thickness*0.5, windowMat(), cx + off, cy - height*0.04, cz);
+    }
+  } else {
+    wall(cx, cy + height*0.32, cz, thickness, height*0.36, along, mat);
+    wall(cx, cy - height*0.42, cz, thickness, height*0.16, along, mat);
+    for (let i = 0; i < count; i++) {
+      const off = -along/2 + seg*(i+0.5);
+      deco(thickness*0.5, height*0.5, seg*0.5, windowMat(), cx, cy - height*0.04, cz + off);
+    }
+  }
+}
+
+// Torch: bracket + flame; optional flickering point light
+function addTorch(x, y, z, withLight = true, color = 0xff8a2a) {
+  const bracket = box(0.16, 0.5, 0.16, MAT.metal, x, y, z);
+  const stick = box(0.08, 0.4, 0.08, MAT.woodDark, x, y + 0.3, z);
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 8), flameMat(0xffb347));
+  flame.position.set(x, y + 0.62, z);
+  scene.add(flame);
+  flames.push({ mesh: flame, base: 0.42, phase: Math.random() * 6.28 });
+  if (withLight) {
+    const light = new THREE.PointLight(color, 3.2, 16, 1.8);
+    light.position.set(x, y + 0.7, z);
+    light.castShadow = false;
+    scene.add(light);
+    torchLights.push({ light, base: 3.2, phase: Math.random() * 6.28 });
+  }
+  return flame;
+}
+
+// Floating candle (Great Hall) — emissive, gentle bob; a few carry real light
+function addFloatCandle(x, y, z, withLight = false) {
+  const candle = box(0.09, 0.4, 0.09, new THREE.MeshStandardMaterial({ color: 0xf3ecd0, emissive: 0x2a2410, roughness: 0.6 }), x, y, z);
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 6), flameMat(0xffdd88));
+  flame.position.set(x, y + 0.28, z);
+  scene.add(flame);
+  flames.push({ mesh: flame, base: 0.18, phase: Math.random() * 6.28 });
+  const entry = { mesh: candle, flame, y0: y, phase: Math.random() * 6.28 };
+  if (withLight) {
+    const light = new THREE.PointLight(0xffcb70, 1.6, 11, 2);
+    light.position.set(x, y + 0.3, z);
+    scene.add(light);
+    entry.light = light;
+    torchLights.push({ light, base: 1.6, phase: Math.random() * 6.28 });
+  }
+  floatCandles.push(entry);
+  return candle;
+}
+
+// ============================================================================
+//  WORLD LAYOUT
+//  Courtyard at centre; wings branch off, all connected on foot.
+//   N (+z): Great Hall -> Astronomy Spire.  E (+x): Library.
+//   W (-x): Watchtower.  Below (-y, via S stairs): Crypt.
+// ============================================================================
+
+// ---------- Ground & sky dome ----------
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x1c2a17, roughness: 1 });
+const outerGround = box(600, 1, 600, groundMat, 0, -0.5, 0);
+outerGround.receiveShadow = true;
+
+// Distant mountains silhouette (non-colliding)
+for (let i = 0; i < 26; i++) {
+  const a = (i / 26) * Math.PI * 2;
+  const r = 220 + Math.sin(i*3.3)*40;
+  const h = 40 + Math.sin(i*1.7)*26;
+  const m = box(50 + Math.sin(i)*20, h, 40, new THREE.MeshStandardMaterial({ color: 0x141d2b, roughness: 1 }),
+    Math.cos(a)*r, h/2 - 6, Math.sin(a)*r);
+  m.castShadow = false;
+}
+
+// Stars
+const starGeo = new THREE.BufferGeometry();
+const starN = 1400, starPos = new Float32Array(starN * 3);
+for (let i = 0; i < starN; i++) {
+  const v = new THREE.Vector3().setFromSphericalCoords(
+    400, Math.acos(THREE.MathUtils.randFloat(-0.2, 1)), Math.random() * Math.PI * 2);
+  starPos.set([v.x, v.y, v.z], i * 3);
+}
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.3, transparent: true, opacity: 0, sizeAttenuation: false });
+const stars = new THREE.Points(starGeo, starMat);
+scene.add(stars);
+
+// Moon
+const moon = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 24),
+  new THREE.MeshBasicMaterial({ color: 0xdfe6ff }));
+scene.add(moon);
+
+// ---------- Lights (sun / moon / ambient) ----------
+const sun = new THREE.DirectionalLight(0xffe6bd, 2.2);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 260;
+sun.shadow.camera.left = -110; sun.shadow.camera.right = 110;
+sun.shadow.camera.top = 110; sun.shadow.camera.bottom = -110;
+sun.shadow.bias = -0.0004;
+scene.add(sun);
+scene.add(sun.target);
+
+const hemi = new THREE.HemisphereLight(0x9fbce0, 0x2a2418, 0.6);
+scene.add(hemi);
+const ambient = new THREE.AmbientLight(0x404860, 0.35);
+scene.add(ambient);
+
+// ============================================================================
+//  COURTYARD  (x[-16,16] z[-16,16]) — open cloister, central fountain
+// ============================================================================
+addFloor(-16, -16, 16, 16, 0);
+slab(-16, -16, 16, 16, 0, MAT.grass);
+// stone path cross
+slab(-3, -16, 3, 16, 0.02, MAT.floor);
+slab(-16, -3, 16, 3, 0.02, MAT.floor);
+
+// cloister walls (h 6) with gateway gaps toward each wing
+const CH = 6;
+// North wall z=16 (gap x[-4,4] -> Great Hall)
+wall(-10, CH/2, 16, 12, CH, 1, MAT.stoneWarm);
+wall( 10, CH/2, 16, 12, CH, 1, MAT.stoneWarm);
+// South wall z=-16 (gap x[-4,4] -> crypt stairs)
+wall(-10, CH/2, -16, 12, CH, 1, MAT.stoneWarm);
+wall( 10, CH/2, -16, 12, CH, 1, MAT.stoneWarm);
+// East wall x=16 (gap z[-4,4] -> Library)
+wall(16, CH/2, -10, 1, CH, 12, MAT.stoneWarm);
+wall(16, CH/2,  10, 1, CH, 12, MAT.stoneWarm);
+// West wall x=-16 (gap z[-4,4] -> Watchtower)
+wall(-16, CH/2, -10, 1, CH, 12, MAT.stoneWarm);
+wall(-16, CH/2,  10, 1, CH, 12, MAT.stoneWarm);
+
+// cloister colonnade (decorative pillars just inside)
+for (let s = -1; s <= 1; s += 2) {
+  for (let i = -12; i <= 12; i += 6) {
+    deco(0.7, CH, 0.7, MAT.stone, i, CH/2, s*13.5);
+    deco(0.7, CH, 0.7, MAT.stone, s*13.5, CH/2, i);
+  }
+  // arch band on top
+}
+// central fountain with magical fire brazier
+const fountainR = 3;
+const fountain = new THREE.Mesh(new THREE.CylinderGeometry(fountainR, fountainR+0.4, 1, 24), MAT.stoneWarm);
+fountain.position.set(0, 0.5, 0); fountain.castShadow = true; scene.add(fountain);
+addWallBox(-fountainR, 0, -fountainR, fountainR, 1, fountainR); // fountain collider
+const waterDisc = new THREE.Mesh(new THREE.CylinderGeometry(fountainR-0.3, fountainR-0.3, 0.2, 24), MAT.water);
+waterDisc.position.set(0, 0.95, 0); scene.add(waterDisc);
+const brazier = box(0.6, 1.6, 0.6, MAT.metal, 0, 1.8, 0);
+addTorch(0, 1.4, 0, true, 0x66aaff); // blue magical flame
+const brazLight = new THREE.PointLight(0x88bbff, 4, 22, 2);
+brazLight.position.set(0, 3, 0); scene.add(brazLight);
+torchLights.push({ light: brazLight, base: 4, phase: 1.2 });
+
+// courtyard perimeter torches
+for (const [tx,tz] of [[-13,-13],[13,-13],[-13,13],[13,13]]) {
+  addTorch(tx, 3, tz, true);
+}
+// statues in corners
+for (const [sx,sz] of [[-12,-12],[12,-12],[-12,12],[12,12]]) {
+  deco(1, 0.6, 1, MAT.stone, sx, 0.3, sz);
+  deco(0.6, 2.4, 0.6, MAT.stoneWarm, sx, 1.8, sz);
+  deco(0.9, 0.7, 0.5, MAT.stone, sx, 3.3, sz);
+}
+
+// ============================================================================
+//  GREAT HALL  (x[-18,18] z[16,64]) — floating candles, long tables, banners
+// ============================================================================
+const GH_H = 15;
+addFloor(-18, 16, 18, 64, 0);
+slab(-18, 16, 18, 64, 0, MAT.floorHall);
+// checkerboard accent down the centre aisle
+for (let z = 18; z < 64; z += 2) {
+  const c = ((z/2) % 2 === 0) ? MAT.floor : MAT.floorHall;
+  slab(-3, z, 3, z+2, 0.03, c);
+}
+// side walls with tall arched windows
+windowedWall(-18, GH_H/2, 40, 48, GH_H, 1, 'z', 6, MAT.stone); // west
+windowedWall( 18, GH_H/2, 40, 48, GH_H, 1, 'z', 6, MAT.stone); // east
+// north wall (gap x[-4,4] -> Astronomy Spire) with rose window
+wall(-11, GH_H/2, 64, 14, GH_H, 1, MAT.stone);
+wall( 11, GH_H/2, 64, 14, GH_H, 1, MAT.stone);
+deco(6, 6, 0.4, windowMat(), 0, GH_H*0.62, 64); // rose window above the arch
+wall(0, GH_H - 1.5, 64, 8, 3, 1, MAT.stone); // lintel over spire doorway
+// south wall = shared courtyard north wall already placed; add upper part for the hall height
+wall(-11, CH + (GH_H-CH)/2, 16, 14, GH_H-CH, 1, MAT.stone);
+wall( 11, CH + (GH_H-CH)/2, 16, 14, GH_H-CH, 1, MAT.stone);
+wall(0, CH + (GH_H-CH)/2, 16, 8, GH_H-CH, 1, MAT.stone); // above courtyard gateway
+// ceiling (enchanted — dark, star-lit)
+slab(-18, 16, 18, 64, GH_H + 0.5, new THREE.MeshStandardMaterial({ color: 0x0a1024, roughness: 1, emissive: 0x0a1430, emissiveIntensity: 0.4 }), 0.6);
+// hammerbeam trusses
+for (let z = 20; z < 64; z += 8) {
+  deco(37, 0.6, 0.6, MAT.woodDark, 0, GH_H - 0.5, z);
+  deco(0.6, 4, 0.6, MAT.woodDark, -14, GH_H - 2.5, z);
+  deco(0.6, 4, 0.6, MAT.woodDark, 14, GH_H - 2.5, z);
+}
+// long tables + benches (4 rows)
+for (const tx of [-11, -4, 4, 11]) {
+  deco(2, 0.15, 34, MAT.wood, tx, 1.0, 40);   // table top
+  deco(2, 0.9, 0.6, MAT.woodDark, tx, 0.5, 23);
+  deco(2, 0.9, 0.6, MAT.woodDark, tx, 0.5, 57);
+  addWallBox(tx-1, 0, 23, tx+1, 1.1, 57);      // table collider
+}
+// high table on a dais at far end
+slab(-14, 58, 14, 63, 0.6, MAT.floor, 0.6);
+addFloor(-14, 58, 14, 63, 0.6);
+deco(20, 0.18, 1.6, MAT.wood, 0, 1.7, 61);
+addWallBox(-10, 0.6, 60.2, 10, 1.8, 61.8);
+// banners between windows
+for (let z = 22; z <= 58; z += 12) {
+  deco(2.4, 6, 0.1, (z % 24 === 22 ? MAT.banner : MAT.bannerBlue), -17.4, 9, z);
+  deco(2.4, 6, 0.1, (z % 24 === 22 ? MAT.bannerBlue : MAT.banner), 17.4, 9, z);
+}
+// floating candles — a drifting field of light above the tables
+for (let z = 22; z < 60; z += 3.2) {
+  for (const cx of [-11, -4, 4, 11]) {
+    const withLight = (Math.random() < 0.18);
+    addFloatCandle(cx + (Math.random()-0.5), 5.5 + Math.random()*3, z, withLight);
+  }
+}
+// wall torches for anchored light
+for (let z = 24; z <= 56; z += 16) {
+  addTorch(-17, 5, z, true); addTorch(17, 5, z, true);
+}
+
+// ============================================================================
+//  GRAND LIBRARY  (x[16,52] z[-18,18]) — towering shelves, lamps, InstancedMesh books
+// ============================================================================
+const LIB_H = 11;
+addFloor(16, -18, 52, 18, 0);
+slab(16, -18, 52, 18, 0, MAT.wood);
+// walls (west x=16 shared w/ courtyard east wall; extend upward for library height)
+wall(34, CH + (LIB_H-CH)/2, -18, 36, LIB_H-CH, 1, MAT.stone); // will be overwritten below; keep simple:
+// north / south / east
+wall(34, LIB_H/2, -18, 36, LIB_H, 1, MAT.stoneWarm); // south (z=-18)
+wall(34, LIB_H/2,  18, 36, LIB_H, 1, MAT.stoneWarm); // north (z=18)
+windowedWall(52, LIB_H/2, 0, 36, LIB_H, 1, 'z', 5, MAT.stone); // east windows
+// upper part of the shared west wall (above the CH courtyard wall)
+wall(34, CH + (LIB_H-CH)/2, -18, 36, LIB_H-CH, 1, MAT.stone);
+// ceiling
+slab(16, -18, 52, 18, LIB_H + 0.4, MAT.woodDark, 0.5);
+
+// Bookshelves as rows of tall units, with instanced books
+const bookGeo = new THREE.BoxGeometry(0.18, 0.34, 0.55);
+const shelfUnits = [];
+function bookshelf(x, z, rot) {
+  // frame
+  const w = 1.0, h = LIB_H - 1.5, d = 4.2;
+  const frame = box(rot ? d : w, h, rot ? w : d, MAT.woodDark, x, h/2, z);
+  addWallBox(x - (rot?d:w)/2, 0, z - (rot?w:d)/2, x + (rot?d:w)/2, h, z + (rot?w:d)/2);
+  shelfUnits.push({ x, z, rot, h, d });
+}
+// arrange shelves in aisles
+for (let z = -14; z <= 14; z += 7) {
+  for (const x of [24, 32, 40, 48]) {
+    bookshelf(x, z, false);
+  }
+}
+// Instanced books filling the shelves
+const bookColors = [0x7a2b2b, 0x2b4a7a, 0x2b6b3a, 0x6b5a2b, 0x50305f, 0x255f5f, 0x8a5a20];
+let bookTotal = 0;
+for (const u of shelfUnits) { bookTotal += 5 * 14; } // 5 rows * ~14 books
+const books = new THREE.InstancedMesh(bookGeo, new THREE.MeshStandardMaterial({ roughness: 0.85 }), bookTotal);
+books.castShadow = true; books.receiveShadow = true;
+const _m = new THREE.Matrix4(), _c = new THREE.Color();
+let bi = 0;
+for (const u of shelfUnits) {
+  for (let row = 0; row < 5; row++) {
+    const shelfY = 0.9 + row * ((u.h - 1.2) / 5);
+    for (let k = -6; k <= 6; k++) {
+      const off = k * 0.2 + (Math.random()-0.5)*0.04;
+      const lean = (Math.random()-0.5) * 0.12;
+      _m.makeRotationZ(lean);
+      const px = u.x + (u.rot ? off : 0.28);
+      const pz = u.z + (u.rot ? 0.28 : off);
+      _m.setPosition(px, shelfY, pz);
+      books.setMatrixAt(bi, _m);
+      _c.setHex(bookColors[(bi + row) % bookColors.length]);
+      books.setColorAt(bi, _c);
+      bi++;
+      if (bi >= bookTotal) break;
+    }
+    if (bi >= bookTotal) break;
+  }
+}
+books.count = bi;
+books.instanceMatrix.needsUpdate = true;
+if (books.instanceColor) books.instanceColor.needsUpdate = true;
+scene.add(books);
+
+// reading tables with glowing orbs + hanging lamps
+for (const [tx,tz] of [[20,-8],[20,8],[28,0]]) {
+  deco(2.6, 0.15, 1.4, MAT.wood, tx, 0.95, tz);
+  addWallBox(tx-1.3, 0, tz-0.7, tx+1.3, 1.0, tz+0.7);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), glassMat(0xffd27a));
+  orb.position.set(tx, 1.3, tz); scene.add(orb);
+  const lp = new THREE.PointLight(0xffce7d, 2.4, 12, 2);
+  lp.position.set(tx, 1.5, tz); scene.add(lp);
+  torchLights.push({ light: lp, base: 2.4, phase: Math.random()*6.28 });
+}
+// tall hanging chandelier lamps
+for (const [lx,lz] of [[34,-9],[34,9],[44,0]]) {
+  deco(0.1, 3, 0.1, MAT.metal, lx, LIB_H-1.5, lz);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.6,0.08,8,20), MAT.gold);
+  ring.rotation.x = Math.PI/2; ring.position.set(lx, LIB_H-3, lz); scene.add(ring);
+  const lp = new THREE.PointLight(0xffc766, 2.2, 16, 2);
+  lp.position.set(lx, LIB_H-3, lz); scene.add(lp);
+  torchLights.push({ light: lp, base: 2.2, phase: Math.random()*6.28 });
+}
+
+// ============================================================================
+//  WATCHTOWER  (x[-44,-16] z[-12,12]) — straight grand stair to an open lookout
+// ============================================================================
+const WT_H = 13;
+addFloor(-44, -12, -16, 12, 0);   // tower ground floor
+slab(-44, -12, -16, 12, 0, MAT.floor);
+// outer walls (east x=-16 shared courtyard west wall w/ gap; add tall part)
+wall(-30, CH + (WT_H-CH)/2, -12, 28, WT_H-CH, 1, MAT.darkStone); // south upper? no:
+// proper walls:
+wall(-30, WT_H/2, -12, 28, WT_H, 1, MAT.stone);  // south z=-12
+wall(-30, WT_H/2,  12, 28, WT_H, 1, MAT.stone);  // north z=12
+wall(-44, WT_H/2, 0, 1, WT_H, 24, MAT.stone);    // west x=-44
+// upper east wall above the courtyard gateway
+wall(-16, CH + (WT_H-CH)/2, 0, 1, WT_H-CH, 24, MAT.stone);
+// narrow slit windows
+for (let zz = -8; zz <= 8; zz += 8) {
+  deco(0.4, 3, 1.2, windowMat(), -43.7, 8, zz);
+}
+// --- straight staircase along X: bottom x=-20 (y0) to top x=-38 (y=WT top 9) ---
+const wtTop = 9;
+addRamp('x', -20, -38, 0, wtTop, -40, -8, -20, -3); // walkable ramp surface
+// visible steps on the ramp
+for (let i = 0; i < 20; i++) {
+  const t = i / 19;
+  const sx = -20 + (-38 - -20) * t;
+  const sy = wtTop * t;
+  deco(1.1, 0.35, 5, MAT.stone, sx, sy - 0.15, -5.5);
+}
+// side stringer wall so you don't fall off the stair
+wall(-29, wtTop/2, -1.2, 20, wtTop, 0.4, MAT.darkStone);
+// upper lookout floor (open to sky) at y=wtTop
+addFloor(-44, -12, -30, 12, wtTop);
+slab(-44, -12, -30, 12, wtTop, MAT.floor);
+// battlement railings around the open top (with a gap where the stair arrives)
+const railH = 1.1;
+wall(-37, wtTop + railH/2, -12, 14, railH, 0.6, MAT.stoneWarm); // south rail
+wall(-37, wtTop + railH/2,  12, 14, railH, 0.6, MAT.stoneWarm); // north rail
+wall(-44, wtTop + railH/2, 0, 0.6, railH, 24, MAT.stoneWarm);   // west rail
+wall(-30, wtTop + railH/2, -8, 0.6, railH, 8, MAT.stoneWarm);   // east partial (leave gap near stair)
+addTorch(-43, wtTop + 1.2, -10, true);
+addTorch(-43, wtTop + 1.2, 10, true);
+// conical roof accent floating above (decorative)
+const wtRoof = new THREE.Mesh(new THREE.ConeGeometry(8, 6, 6), MAT.darkStone);
+wtRoof.position.set(-37, wtTop + 8, 0); scene.add(wtRoof);
+
+// ============================================================================
+//  ASTRONOMY SPIRE  (x[-12,12] z[64,88]) — tallest, telescope, open to the stars
+// ============================================================================
+const AS_top = 12;
+addFloor(-12, 64, 12, 88, 0);
+slab(-12, 64, 12, 88, 0, MAT.floor);
+// walls (south z=64 shared great-hall north wall w/ gap; add tall part)
+wall(0, GH_H + (AS_top+4-GH_H)/2, 64, 8, (AS_top+4-GH_H), 1, MAT.stone); // above hall gateway
+wall(12, (AS_top+4)/2, 76, 1, AS_top+4, 24, MAT.stone);  // east
+wall(-12, (AS_top+4)/2, 76, 1, AS_top+4, 24, MAT.stone); // west
+wall(0, (AS_top+4)/2, 88, 24, AS_top+4, 1, MAT.stone);   // north
+// upper south wall pieces beside gateway
+wall(-9, (AS_top+4)/2, 64, 6, AS_top+4, 1, MAT.stone);
+wall(9, (AS_top+4)/2, 64, 6, AS_top+4, 1, MAT.stone);
+// --- straight stair along Z: bottom z=68 (y0) to top z=84 (y=AS_top) ---
+addRamp('z', 68, 84, 0, AS_top, -6, 68, -1, 84);
+for (let i = 0; i < 22; i++) {
+  const t = i / 21;
+  const sz = 68 + (84 - 68) * t;
+  const sy = AS_top * t;
+  deco(5, 0.35, 0.9, MAT.stone, -3.5, sy - 0.15, sz);
+}
+wall(-1.2, AS_top/2, 76, 0.4, AS_top, 16, MAT.darkStone); // stringer
+// upper observation floor
+addFloor(-12, 80, 12, 88, AS_top);
+slab(-12, 80, 12, 88, AS_top, MAT.floor);
+// railings around top
+wall(0, AS_top + railH/2, 88, 24, railH, 0.6, MAT.stoneWarm);
+wall(12, AS_top + railH/2, 84, 0.6, railH, 8, MAT.stoneWarm);
+wall(-12, AS_top + railH/2, 84, 0.6, railH, 8, MAT.stoneWarm);
+wall(6, AS_top + railH/2, 80, 12, railH, 0.6, MAT.stoneWarm); // south partial, gap at stair
+// telescope
+const tripod = box(0.2, AS_top*0 + 1.6, 0.2, MAT.metal, 4, AS_top + 0.8, 84);
+const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.2, 12), MAT.gold);
+scope.position.set(4, AS_top + 1.8, 84); scope.rotation.z = 0.7; scope.rotation.y = -0.6;
+scope.castShadow = true; scene.add(scope);
+addTorch(-10, AS_top + 1.2, 86, true, 0x9fd0ff);
+addTorch(10, AS_top + 1.2, 86, true, 0x9fd0ff);
+// floating orrery orbs above observation deck
+for (let i = 0; i < 5; i++) {
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.18 + i*0.04, 12, 12),
+    glassMat([0xffcf7a,0x7ab8ff,0xff9a6a,0x9affc0,0xd08aff][i]));
+  orb.position.set(-4 + Math.cos(i)*1.5, AS_top + 2.5 + i*0.3, 84 + Math.sin(i)*1.5);
+  scene.add(orb);
+}
+
+// ============================================================================
+//  CRYPT  (below, x[-20,20] z[-56,-24] @ y=-8) — reached by S descending stair
+// ============================================================================
+const CRY_y = -8, CRY_H = 6;
+addFloor(-20, -56, 20, -24, CRY_y);
+slab(-20, -56, 20, -24, CRY_y, MAT.darkStone);
+// descending stairwell from courtyard south gate (z=-16, y=0) to crypt (z=-24, y=-8)
+addRamp('z', -16, -24, 0, CRY_y, -4, -24, 4, -16);
+for (let i = 0; i < 12; i++) {
+  const t = i / 11;
+  const sz = -16 + (-24 - -16) * t;
+  const sy = CRY_y * t;
+  deco(7, 0.4, 0.75, MAT.darkStone, 0, sy - 0.2, sz);
+}
+// stairwell side walls
+wall(-4, CRY_y/2 + 1, -20, 0.6, 12, 8, MAT.darkStone);
+wall(4, CRY_y/2 + 1, -20, 0.6, 12, 8, MAT.darkStone);
+// crypt outer walls
+wall(-20, CRY_y + CRY_H/2, -40, 1, CRY_H, 32, MAT.darkStone); // west
+wall(20, CRY_y + CRY_H/2, -40, 1, CRY_H, 32, MAT.darkStone);  // east
+wall(0, CRY_y + CRY_H/2, -56, 40, CRY_H, 1, MAT.darkStone);   // south
+// north wall of crypt (z=-24) with gap x[-4,4] for the stair
+wall(-12, CRY_y + CRY_H/2, -24, 16, CRY_H, 1, MAT.darkStone);
+wall(12, CRY_y + CRY_H/2, -24, 16, CRY_H, 1, MAT.darkStone);
+// vaulted ceiling (dark)
+slab(-20, -56, 20, -24, CRY_y + CRY_H, new THREE.MeshStandardMaterial({ color: 0x14141a, roughness: 1 }), 0.6);
+// stone columns supporting vaults
+for (let x = -12; x <= 12; x += 12) {
+  for (let z = -50; z <= -30; z += 10) {
+    deco(1.2, CRY_H, 1.2, MAT.darkStone, x, CRY_y + CRY_H/2, z);
+    addWallBox(x-0.6, CRY_y, z-0.6, x+0.6, CRY_y+CRY_H, z+0.6);
+  }
+}
+// prison cells with iron bars along west wall
+for (let z = -52; z <= -30; z += 7) {
+  for (let b = 0; b < 5; b++) {
+    deco(0.1, 3, 0.1, MAT.metal, -16 + b*0.5, CRY_y + 1.5, z);
+  }
+  addWallBox(-19, CRY_y, z-1.6, -15.5, CRY_y+CRY_H, z-1.4); // cell back wall bit
+}
+// potion cellar — glowing bottles on shelves (east side)
+for (let z = -50; z <= -30; z += 5) {
+  deco(0.6, 2.5, 3.5, MAT.woodDark, 18.5, CRY_y + 1.5, z);
+  addWallBox(18, CRY_y, z-1.8, 19, CRY_y+2.8, z+1.8);
+  for (let r = 0; r < 3; r++) {
+    for (let k = -1; k <= 1; k++) {
+      const col = [0x66ff9a, 0x9a66ff, 0xff6688, 0x66ccff, 0xffcc44][Math.floor(Math.random()*5)];
+      const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.13,0.4,8), glassMat(col));
+      bottle.position.set(17.9, CRY_y + 0.9 + r*0.7, z + k*1.1); scene.add(bottle);
+    }
+  }
+}
+// sarcophagi down the centre
+for (let z = -48; z <= -30; z += 9) {
+  deco(2.2, 1, 4, MAT.stone, 0, CRY_y + 0.5, z);
+  addWallBox(-1.1, CRY_y, z-2, 1.1, CRY_y+1, z+2);
+  deco(1.6, 0.2, 3, MAT.stoneWarm, 0, CRY_y + 1.1, z);
+}
+// crypt torches (green-tinged for gloom)
+for (let z = -52; z <= -28; z += 8) {
+  addTorch(-19, CRY_y + 2.5, z, true, 0x88ff99);
+  addTorch(19, CRY_y + 2.5, z, true, 0x88ff99);
+}
+
+// ============================================================================
+//  NAMED AREAS (for the on-screen label)
+// ============================================================================
+const AREAS = [
+  { name: 'The Crypt',         sub: 'Beneath the Castle', minX:-20, maxX:20, minZ:-56, maxZ:-16, minY:-20, maxY:-1 },
+  { name: 'Cloister Courtyard',sub: 'Heart of Everwyn',   minX:-16, maxX:16, minZ:-16, maxZ:16,  minY:-2,  maxY:40 },
+  { name: 'The Great Hall',    sub: 'Hall of a Thousand Candles', minX:-18, maxX:18, minZ:16, maxZ:64, minY:-2, maxY:40 },
+  { name: 'The Grand Library', sub: 'Ten Thousand Volumes', minX:16, maxX:52, minZ:-18, maxZ:18, minY:-2, maxY:40 },
+  { name: 'The Watchtower',    sub: 'West Lookout',        minX:-44, maxX:-16, minZ:-12, maxZ:12, minY:-2, maxY:60 },
+  { name: 'The Astronomy Spire', sub: 'Where the Stars Are Read', minX:-12, maxX:12, minZ:64, maxZ:88, minY:-2, maxY:60 },
+];
+function areaAt(x, y, z) {
+  for (const a of AREAS) {
+    if (x >= a.minX && x <= a.maxX && z >= a.minZ && z <= a.maxZ && y >= a.minY && y <= a.maxY) return a;
+  }
+  return null;
+}
+
+// ============================================================================
+//  PLAYER + CONTROLS
+// ============================================================================
+const player = {
+  pos: new THREE.Vector3(0, 1.7, -8), // start in the courtyard, facing the Great Hall
+  vel: new THREE.Vector3(),
+  onGround: false,
+};
+const EYE = 1.7, RADIUS = 0.42, STEP = 0.65, PLAYER_H = 1.8;
+const GRAVITY = 20, JUMP_V = 7.2, WALK = 5.2, RUN = 9.5;
+
+let yaw = 0, pitch = 0;
+const keys = {};
+let locked = false;
+
+const startEl = document.getElementById('start');
+const loadingEl = document.getElementById('loading');
+const areaLabelEl = document.getElementById('areaLabel');
+const areaNameEl = document.getElementById('areaName');
+const areaSubEl = document.getElementById('areaSub');
+const clockEl = document.getElementById('clock');
+
+document.getElementById('playBtn').addEventListener('click', () => {
+  canvas.requestPointerLock();
+});
+document.addEventListener('pointerlockchange', () => {
+  locked = (document.pointerLockElement === canvas);
+  startEl.classList.toggle('hidden', locked);
+});
+document.addEventListener('mousemove', (e) => {
+  if (!locked) return;
+  yaw   -= e.movementX * 0.0022;
+  pitch -= e.movementY * 0.0022;
+  pitch = Math.max(-1.5, Math.min(1.5, pitch));
+});
+document.addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); });
+document.addEventListener('keyup',   (e) => { keys[e.code] = false; });
+
+// ---- Floor sampling: highest surface at (x,z) whose top <= maxTop ----------
+function floorAt(x, z, maxTop) {
+  let best = -Infinity;
+  for (const f of floors) {
+    if (x < f.minX || x > f.maxX || z < f.minZ || z > f.maxZ) continue;
+    let y;
+    if (f.ramp) {
+      const p = f.axis === 'x' ? x : z;
+      const t = THREE.MathUtils.clamp((p - f.p0) / (f.p1 - f.p0), 0, 1);
+      y = f.y0 + (f.y1 - f.y0) * t;
+    } else y = f.y;
+    if (y <= maxTop + 0.02 && y > best) best = y;
+  }
+  return best;
+}
+// ---- Wall collision, axis-separated point+radius vs expanded AABB ----------
+function collide(pos) {
+  const feet = pos.y, head = pos.y + PLAYER_H;
+  for (let iter = 0; iter < 2; iter++) {
+    for (const b of wallBoxes) {
+      if (head <= b.minY || feet >= b.maxY) continue;         // vertical span misses wall
+      const exMinX = b.minX - RADIUS, exMaxX = b.maxX + RADIUS;
+      const exMinZ = b.minZ - RADIUS, exMaxZ = b.maxZ + RADIUS;
+      if (pos.x <= exMinX || pos.x >= exMaxX || pos.z <= exMinZ || pos.z >= exMaxZ) continue;
+      // overlapping — push out along the axis of least penetration
+      const pl = pos.x - exMinX, pr = exMaxX - pos.x;
+      const pb = pos.z - exMinZ, pf = exMaxZ - pos.z;
+      const minPen = Math.min(pl, pr, pb, pf);
+      if (minPen === pl) pos.x = exMinX;
+      else if (minPen === pr) pos.x = exMaxX;
+      else if (minPen === pb) pos.z = exMinZ;
+      else pos.z = exMaxZ;
+    }
+  }
+}
+
+function updatePlayer(dt) {
+  // desired horizontal movement from input, relative to yaw
+  const speed = (keys['ShiftLeft'] || keys['ShiftRight']) ? RUN : WALK;
+  let mx = 0, mz = 0;
+  if (keys['KeyW']) mz -= 1;
+  if (keys['KeyS']) mz += 1;
+  if (keys['KeyA']) mx -= 1;
+  if (keys['KeyD']) mx += 1;
+  const len = Math.hypot(mx, mz);
+  if (len > 0) { mx /= len; mz /= len; }
+  const sin = Math.sin(yaw), cos = Math.cos(yaw);
+  // forward is -Z in local space; rotate by yaw
+  const dx = (mx * cos - mz * sin) * speed * dt;
+  const dz = (mx * sin + mz * cos) * speed * dt;
+
+  player.pos.x += dx;
+  player.pos.z += dz;
+  collide(player.pos);
+
+  // gravity + jump
+  if (player.onGround && keys['Space']) { player.vel.y = JUMP_V; player.onGround = false; }
+  player.vel.y -= GRAVITY * dt;
+  player.pos.y += player.vel.y * dt;
+
+  // floor support (feet = pos.y - EYE). We track pos.y as EYE-level; convert.
+  const feetY = player.pos.y - EYE;
+  const support = floorAt(player.pos.x, player.pos.z, feetY + STEP);
+  if (feetY < support) {
+    player.pos.y = support + EYE;
+    player.vel.y = 0;
+    player.onGround = true;
+  } else {
+    player.onGround = (feetY - support) < 0.06;
+  }
+
+  // safety net — if somehow below the world, respawn in courtyard
+  if (player.pos.y < -30) { player.pos.set(0, 1.7, -8); player.vel.set(0, 0, 0); }
+
+  // apply to camera
+  camera.position.copy(player.pos);
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+  camera.quaternion.copy(q);
+}
+
+// ============================================================================
+//  DAY / NIGHT CYCLE  (~120s)  + torch flicker + candle bob
+// ============================================================================
+const CYCLE = 120;
+const skyDay = new THREE.Color(0x8fb4d8), skyDusk = new THREE.Color(0xd98a4a),
+      skyNight = new THREE.Color(0x080b1a), skyDawn = new THREE.Color(0xc89a6a);
+const fogDay = new THREE.Color(0xa8c2dd), fogNight = new THREE.Color(0x141b30);
+const tmpColor = new THREE.Color();
+
+function updateSky(elapsed) {
+  const phase = (elapsed % CYCLE) / CYCLE;         // 0..1
+  const ang = phase * Math.PI * 2 - Math.PI / 2;   // sun angle; -PI/2 => midnight-ish start? tune
+  const sunEl = Math.sin(phase * Math.PI * 2);     // -1..1 elevation
+  // sun position on an arc
+  const R = 160;
+  sun.position.set(Math.cos(phase * Math.PI * 2) * R, sunEl * R, 40 + Math.sin(phase*Math.PI*2)*30);
+  sun.target.position.set(0, 0, 20);
+  moon.position.set(-sun.position.x, -sun.position.y, -sun.position.z + 40).multiplyScalar(1.1);
+  moon.visible = sunEl < 0.1;
+
+  const day = THREE.MathUtils.clamp(sunEl, 0, 1);       // 0 night .. 1 noon
+  const twilight = THREE.MathUtils.clamp(1 - Math.abs(sunEl) * 4, 0, 1); // peak near horizon
+
+  sun.intensity = day * 2.6 + 0.05;
+  sun.color.setRGB(1, 0.7 + day*0.3, 0.45 + day*0.5);
+  hemi.intensity = 0.3 + day * 0.6;
+  ambient.intensity = 0.34 + day * 0.28; // night floor kept readable — torches accent, not carry
+
+  // sky colour: blend night<->day, warm at twilight
+  tmpColor.copy(skyNight).lerp(skyDay, day);
+  tmpColor.lerp(skyDusk, twilight * 0.6);
+  scene.background = tmpColor.clone();
+  // fog follows sky, a touch darker
+  scene.fog.color.copy(fogNight).lerp(fogDay, day);
+  scene.fog.density = 0.010 + (1 - day) * 0.010;
+
+  // stars fade in at night
+  starMat.opacity = THREE.MathUtils.clamp(1 - day * 2.2, 0, 0.9);
+  stars.rotation.y = phase * Math.PI * 2 * 0.3;
+
+  // window panes glow with the sky (brighter & warm at day, cool dim at night)
+  for (const m of windowPanes) {
+    m.emissive.copy(tmpColor);
+    m.emissiveIntensity = 0.5 + day * 1.4 + twilight * 0.8;
+  }
+
+  // clock readout
+  const hoursF = ((phase * 24) + 6) % 24; // start ~06:00
+  const hh = Math.floor(hoursF), mm = Math.floor((hoursF - hh) * 60);
+  const label = sunEl > 0.15 ? 'Day' : (sunEl < -0.15 ? 'Night' : 'Twilight');
+  clockEl.textContent = `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} · ${label}`;
+}
+
+let lastArea = null;
+function updateAreaLabel(x, y, z) {
+  const a = areaAt(x, y, z);
+  if (a && a !== lastArea) {
+    lastArea = a;
+    areaNameEl.textContent = a.name;
+    areaSubEl.textContent = a.sub;
+    areaLabelEl.style.opacity = '1';
+    clearTimeout(updateAreaLabel._t);
+    updateAreaLabel._t = setTimeout(() => { areaLabelEl.style.opacity = '0.0'; }, 3200);
+  }
+}
+
+// ============================================================================
+//  MAIN LOOP
+// ============================================================================
+const clock = new THREE.Clock();
+let started = false;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.elapsedTime;
+
+  if (locked) updatePlayer(dt);
+  updateSky(elapsed);
+
+  // torch / candle flicker (time-based, no Math.random per-frame dependency issues fine here)
+  const t = elapsed;
+  for (const f of flames) {
+    const s = 0.85 + Math.sin(t * 12 + f.phase) * 0.12 + Math.sin(t * 27 + f.phase*2) * 0.06;
+    f.mesh.scale.set(0.9 + s*0.2, s, 0.9 + s*0.2);
+  }
+  for (const tl of torchLights) {
+    tl.light.intensity = tl.base * (0.78 + Math.sin(t * 11 + tl.phase) * 0.14 + Math.sin(t*23 + tl.phase)*0.08);
+  }
+  for (const c of floatCandles) {
+    const ny = c.y0 + Math.sin(t * 0.8 + c.phase) * 0.25;
+    c.mesh.position.y = ny;
+    c.flame.position.y = ny + 0.28;
+    if (c.light) c.light.position.y = ny + 0.3;
+  }
+  waterDisc.rotation.y = t * 0.2;
+
+  updateAreaLabel(player.pos.x, player.pos.y, player.pos.z);
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// kick off
+updateSky(30); // start mid-morning so first frame is lit
+camera.position.copy(player.pos);
+loadingEl.style.display = 'none';
+startEl.classList.remove('hidden');
+animate();
+
+// expose a tiny probe for automated verification (console)
+window.__everwyn = {
+  areaAt, floorAt, floors, wallBoxes, camera, scene, player,
+  teleport: (x,y,z)=>{ player.pos.set(x,y,z); player.vel.set(0,0,0); },
+  setYaw: (y)=>{ yaw = y; }, setPitch: (p)=>{ pitch = p; },
+  forceLock: ()=>{ locked = true; startEl.classList.add('hidden'); },
+  step: (n=1)=>{ for(let i=0;i<n;i++) updatePlayer(1/60); return player.pos.toArray().map(v=>+v.toFixed(2)); },
+};
+</script>
+</body>
+</html>

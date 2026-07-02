@@ -1,0 +1,28 @@
+https://www.youtube.com/watch?v=_WXtkSvIDJs&t=11s
+
+https://hogwarts-production.up.railway.app/
+
+
+
+"I want to show people what you can one-shot, so aim for the top of your range - this should feel like a game studio tech demo, not a placeholder.
+
+Build me a fully explorable 3D (Hogwarts-style castle - or describe your own world) in the browser, as ONE self-contained index.html using Three.js loaded from a CDN. No build step, no external assets - all geometry procedural.
+
+It needs:
+
+- First-person controls: WASD to walk, mouse to look, shift to run, space to jump
+
+- At least 6 distinct named areas (great hall, two towers, courtyard, library, dungeon) with interiors I can actually walk into
+
+- Atmosphere: flickering torch light, fog, and a slow day-night cycle
+
+- An on-screen label telling me which area I'm in, plus a start screen showing the controls
+
+- Collision, so I can't walk through walls or fall through floors
+
+Before you build, interview me - at least 3 quick questions in one batch so we're aligned on the end result: the world, the mood, and the three places I most want to walk through. After that, act - don't give me options or a plan, give me the file. Before you report done, verify your own work: open the file, check the console for errors, and confirm every named area is reachable on foot. Only claim what you actually verified."
+
+
+then
+
+"/loop Improve the visuals of this 3D world. Treat the previous iteration as a 100 - this pass must land at 120 or better: richer geometry and detail, better lighting and materials, more atmosphere and life. Open the file, screenshot it, compare it side by side against the previous iteration, and keep the changes only if the improvement is obvious. Log what you improved each pass."
